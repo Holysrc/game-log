@@ -70,7 +70,8 @@ ru:{
   bak_auto:"Автобэкапы",bak_rollback:"Откатиться",bak_prerestore:"до отката",
   bak_confirm:"Заменить текущие данные бэкапом за {d}? Текущее состояние останется в пункте «до отката».",
   bak_rolled:"Откачено на ",
-  gh_bad_token:" — токен не подошёл"
+  gh_bad_token:" — токен не подошёл",
+  tab_all:"Все игры",tab_all_short:"Все",dice_side:"Что играть",pane_empty:"Выбери игру из списка"
 },
 en:{
   st_backlog:"Backlog",st_playing:"Playing",st_done:"Beaten",st_dropped:"Dropped",st_onhold:"On hold",
@@ -140,7 +141,8 @@ en:{
   bak_auto:"Auto-backups",bak_rollback:"Roll back",bak_prerestore:"before rollback",
   bak_confirm:"Replace current data with the {d} backup? The current state will stay under “before rollback”.",
   bak_rolled:"Rolled back to ",
-  gh_bad_token:" — token was rejected"
+  gh_bad_token:" — token was rejected",
+  tab_all:"All games",tab_all_short:"All",dice_side:"What to play",pane_empty:"Pick a game from the list"
 }};
 
 export var lang = "en";

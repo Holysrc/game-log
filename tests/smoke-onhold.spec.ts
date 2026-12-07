@@ -18,7 +18,7 @@ test("status picker moves a game to «On hold»; tab and section filter it", asy
   const sec = page.locator(".sec", { has: page.locator(`.yearhead[data-key="onhold"]`) });
   await expect(sec.locator(".card", { hasText: "Beta Blade" })).toHaveCount(1);
   // карточка осталась раскрытой после сохранения — бейдж статуса в просмотре
-  await expect(page.locator(".card.open .badge.onhold")).toContainText(tr.onholdLbl);
+  await expect(page.locator(".card.open .badge.onhold, .dcell .badge.onhold")).toContainText(tr.onholdLbl);
   // вкладка «Отложено»
   await page.locator(`.tab[data-f="onhold"]`).click();
   await expect(page.locator(".card")).toHaveCount(1);

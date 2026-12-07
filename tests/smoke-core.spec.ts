@@ -13,13 +13,13 @@ test.describe("tabs & stats", () => {
 
     const tabs = page.locator(".tab");
     await expect(tabs).toHaveCount(9); // 8 tabs + conditional «no data» chip
-    for (let i = 0; i < 8; i++) await expect(tabs.nth(i)).toHaveText(tr.tabs[i]);
+    for (let i = 0; i < 8; i++) await expect(tabs.nth(i).locator(".tlabel")).toHaveText(tr.tabs[i]);
 
     await tabs.nth(1).click(); // playing
     await expect(page.locator(".card")).toHaveCount(1);
     await expect(page.locator(".card .name")).toHaveText("Alpha Quest");
 
-    await tabs.nth(4).click(); // dropped
+    await page.locator('.tab[data-f="dropped"]').click();
     await expect(page.locator(".card")).toHaveCount(1);
     await expect(page.locator(".card .name")).toHaveText("Zeta Zephyr");
 
@@ -99,8 +99,7 @@ test("«+ Beaten in…» works from a year-group card too", async ({ page }, ti)
   const { tr } = meta(ti);
   await openApp(page, ti, tinyState());
   const cy = new Date().getFullYear();
-  const card = page.locator(`.card[data-ctx="2024"]`, { hasText: "Delta Drift" });
-  await card.locator(".name").click();
+  const card = await openCard(page, "Delta Drift", "2024");
   await card.locator(`select[data-act="addyearsel"]`).selectOption(String(cy));
   await expect(toast(page)).toContainText(`${tr.addedTo} ${cy}`);
   const sec = page.locator(".sec", { has: page.locator(`.yearhead[data-key="y${cy}"]`) });
@@ -115,10 +114,9 @@ test("stars render, community score chip, rating editable", async ({ page }, ti)
   const delta = page.locator(`.card[data-ctx="2024"]`, { hasText: "Delta Drift" });
   await expect(delta.locator(".cs")).toHaveText("91");
   await expect(delta.locator(".cs")).toHaveClass(/hi/);
-  await delta.locator(".name").click();
-  await delta.locator(`.rate .star`).nth(4).click();
-  const after = page.locator(`.card[data-ctx="2024"]`, { hasText: "Delta Drift" });
-  await expect(after.locator(".rate .star.on")).toHaveCount(5);
+  const open = await openCard(page, "Delta Drift", "2024");
+  await open.locator(`.rate .star`).nth(4).click();
+  await expect(page.locator(".card.open .rate .star.on, .dcell .rate .star.on")).toHaveCount(5);
 });
 
 test("quick note: 📝 icon opens an inline editor without edit mode", async ({ page }, ti) => {
@@ -132,8 +130,8 @@ test("quick note: 📝 icon opens an inline editor without edit mode", async ({ 
     page.locator(".card", { hasText: "Beta Blade" }).locator(".micnote").first()
   ).toBeVisible();
   // заметка появилась текстом в раскрытии, 📝-кнопка исчезла
-  await expect(page.locator(".card.open .fval", { hasText: "quick note here" })).toBeVisible();
-  await expect(page.locator('.card.open [data-act="noteadd"]')).toHaveCount(0);
+  await expect(page.locator(".card.open .fval, .dcell .fval", { hasText: "quick note here" })).toBeVisible();
+  await expect(page.locator('.card.open [data-act="noteadd"], .dcell [data-act="noteadd"]')).toHaveCount(0);
 });
 
 test("note saved and 📝 marker appears", async ({ page }, ti) => {
@@ -145,7 +143,7 @@ test("note saved and 📝 marker appears", async ({ page }, ti) => {
   await expect(
     page.locator(".card", { hasText: "Beta Blade" }).locator(".micnote").first()
   ).toBeVisible();
-  await expect(page.locator(".card.open .fval", { hasText: "test note here" })).toBeVisible();
+  await expect(page.locator(".card.open .fval, .dcell .fval", { hasText: "test note here" })).toBeVisible();
 });
 
 test("custom suggestions work by tap for platform, launcher and series", async ({ page }, ti) => {
@@ -161,10 +159,10 @@ test("custom suggestions work by tap for platform, launcher and series", async (
   await card.locator(`input[data-ed="series"]`).focus();
   await card.locator(".sug .sugbtn", { hasText: /^Souls$/ }).first().click();
   await expect(card.locator(`input[data-ed="series"]`)).toHaveValue("Souls");
-  await expect(page.locator(".card.open .detail.editing")).toBeVisible();
+  await expect(page.locator(".card.open .detail.editing, .dcell .detail.editing")).toBeVisible();
   // «Сохранить» коммитит выбранное: просмотр и строка отражают значения
   await saveEdit(page);
-  const open = page.locator(".card.open");
+  const open = page.locator(".card.open, .dcell.inpane");
   await expect(open.locator(".fval", { hasText: /^PC$/ })).toHaveCount(1);
   await expect(open.locator(".fval", { hasText: /^GOG$/ })).toHaveCount(1);
   await expect(
@@ -307,13 +305,13 @@ test("in-place detail updates don't replay the open animation", async ({ page },
   await openApp(page, ti, tinyState());
   const card = await openCard(page, "Beta Blade");
   // настоящее открытие помечено .anim (класс анимации раскрытия)
-  await expect(page.locator(".card.open .detail")).toHaveClass(/anim/);
+  await expect(page.locator(".card.open .detail, .dcell .detail")).toHaveClass(/anim/);
   // 📝 и «Изменить» обновляют окно на месте — без переоткрытия
   await card.locator('[data-act="noteadd"]').click();
-  await expect(page.locator(".card.open .detail")).not.toHaveClass(/anim/);
-  await page.locator('.card.open [data-act="edit"]').click();
-  await expect(page.locator(".card.open .detail.editing")).toBeVisible();
-  await expect(page.locator(".card.open .detail")).not.toHaveClass(/anim/);
+  await expect(page.locator(".card.open .detail, .dcell .detail")).not.toHaveClass(/anim/);
+  await page.locator('.card.open [data-act="edit"], .dcell [data-act="edit"]').click();
+  await expect(page.locator(".card.open .detail.editing, .dcell .detail.editing")).toBeVisible();
+  await expect(page.locator(".card.open .detail, .dcell .detail")).not.toHaveClass(/anim/);
 });
 
 test("empty app shows empty state", async ({ page }, ti) => {

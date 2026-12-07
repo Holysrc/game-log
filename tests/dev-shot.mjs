@@ -1,5 +1,6 @@
-// Dev-only: quick design screenshots against the built dist/ (server on :8123).
-// Usage: node tests/dev-shot.mjs  → writes shots-dev/*.png
+// Dev-only: quick design screenshots against the built dist/.
+// Usage: `npm run serve` in one terminal, then `node tests/dev-shot.mjs`
+// (PW_CHANNEL=msedge for the installed Edge) → writes shots-dev/*.png
 import { chromium } from "@playwright/test";
 import { mkdirSync } from "node:fs";
 
@@ -27,7 +28,9 @@ mk({ name: "Elden Ring", status: "done", years: [2022, 2024], platform: "PC", so
 const seed = JSON.stringify({ nextId: id, updatedAt: 1700000000000, games, collapsed: {} });
 
 mkdirSync("shots-dev", { recursive: true });
-const browser = await chromium.launch();
+// PW_CHANNEL=msedge uses the installed Edge; URL of a server that serves dist/
+const browser = await chromium.launch({ channel: process.env.PW_CHANNEL || undefined });
+const URL = process.env.SHOT_URL || "http://localhost:8123/";
 
 async function open(vp, extra) {
   const ctx = await browser.newContext({ viewport: vp, deviceScaleFactor: 1 });
@@ -37,60 +40,83 @@ async function open(vp, extra) {
     localStorage.setItem("gamelog-lang", "ru");
     for (const [k, v] of Object.entries(ex || {})) localStorage.setItem(k, v);
   }, [seed, extra || {}]);
-  await page.goto("http://localhost:8123/dist/");
-  await page.waitForTimeout(500);
+  await page.goto(URL);
+  await page.evaluate(() => document.fonts.ready.then(() => {}));
+  await page.waitForTimeout(400);
   return { ctx, page };
 }
 
-const M = { width: 390, height: 844 }, D = { width: 1280, height: 800 };
+const M = { width: 390, height: 844 }, D = { width: 1280, height: 900 }, N = { width: 1000, height: 800 };
 
 { // mobile home (list view)
   const { ctx, page } = await open(M);
   await page.screenshot({ path: "shots-dev/m-home-top.png" });
   await page.screenshot({ path: "shots-dev/m-home-full.png", fullPage: true });
-  // open a backlog row (view mode)
-  await page.locator('.rowv[data-id="5"] .cmain').click();
+  // open a done row (view mode)
+  const row = page.locator('.rowv[data-id="13"][data-ctx="2023"]');
+  await row.locator(".cmain").click();
   await page.waitForTimeout(300);
-  await page.locator('.card[data-id="5"]').scrollIntoViewIfNeeded();
+  await row.scrollIntoViewIfNeeded();
   await page.screenshot({ path: "shots-dev/m-row-view.png" });
-  // edit mode
   await page.locator('[data-act="edit"]').click();
   await page.waitForTimeout(300);
-  await page.locator('.card[data-id="5"]').scrollIntoViewIfNeeded();
-  await page.screenshot({ path: "shots-dev/m-row-edit.png", fullPage: false });
+  await page.screenshot({ path: "shots-dev/m-row-edit.png" });
   await ctx.close();
 }
-{ // mobile: playing tile open + year-group row
+{ // mobile: playing tile open
   const { ctx, page } = await open(M);
   await page.locator('.tile[data-id="1"] .cmain').click();
   await page.waitForTimeout(300);
   await page.screenshot({ path: "shots-dev/m-tile-view.png" });
-  const yr = page.locator('.card[data-ctx="2021"][data-id="10"]');
-  await yr.locator(".cmain").click();
-  await page.waitForTimeout(300);
-  await yr.scrollIntoViewIfNeeded();
-  await page.screenshot({ path: "shots-dev/m-year-view.png" });
   await ctx.close();
 }
 { // mobile cards view
   const { ctx, page } = await open(M, { "gamelog-view": "cards" });
-  await page.screenshot({ path: "shots-dev/m-cards.png", fullPage: true });
+  await page.screenshot({ path: "shots-dev/m-cards.png" });
   await ctx.close();
 }
-{ // mobile genesis theme
-  const { ctx, page } = await open(M, { "gamelog-theme": "genesis" });
-  await page.screenshot({ path: "shots-dev/m-genesis.png" });
+{ // mobile settings + every theme
+  const { ctx, page } = await open(M);
+  await page.locator("#gearBtn").click();
+  await page.waitForTimeout(200);
+  await page.screenshot({ path: "shots-dev/m-settings.png" });
   await ctx.close();
+  for (const th of ["sonic", "corps", "ff"]) {
+    const o = await open(M, { "gamelog-theme": th });
+    await o.page.screenshot({ path: "shots-dev/m-theme-" + th + ".png" });
+    await o.ctx.close();
+  }
 }
-{ // desktop
+{ // desktop: sidebar + list + pane
   const { ctx, page } = await open(D);
   await page.screenshot({ path: "shots-dev/d-home.png" });
-  await page.locator('.rowv[data-id="5"] .cmain').click();
+  await page.locator('.rowv[data-id="13"][data-ctx="2023"] .cmain').click();
   await page.waitForTimeout(300);
   await page.screenshot({ path: "shots-dev/d-row-view.png" });
   await page.locator('[data-act="edit"]').click();
   await page.waitForTimeout(300);
   await page.screenshot({ path: "shots-dev/d-row-edit.png" });
+  await page.locator('[data-act="canceledit"]').click();
+  await page.locator("#gearBtn").click();
+  await page.waitForTimeout(200);
+  await page.screenshot({ path: "shots-dev/d-settings.png" });
+  await ctx.close();
+  for (const th of ["sonic", "corps", "ff"]) {
+    const o = await open(D, { "gamelog-theme": th });
+    await o.page.locator('.rowv[data-id="13"][data-ctx="2023"] .cmain').click();
+    await o.page.waitForTimeout(200);
+    await o.page.screenshot({ path: "shots-dev/d-theme-" + th + ".png" });
+    await o.ctx.close();
+  }
+}
+{ // narrow desktop: sidebar, inline detail (no pane)
+  const { ctx, page } = await open(N);
+  await page.locator('.rowv[data-id="13"][data-ctx="2023"] .cmain').click();
+  await page.waitForTimeout(300);
+  await page.screenshot({ path: "shots-dev/n-row-view.png" });
+  await page.locator("#resultsBtn").click();
+  await page.waitForTimeout(200);
+  await page.screenshot({ path: "shots-dev/n-results.png" });
   await ctx.close();
 }
 await browser.close();
