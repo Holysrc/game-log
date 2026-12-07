@@ -41,7 +41,7 @@
     --acc-ink:#141000;--acc-shadow:#7d5600;
     --acc2:#2E6BE6;--acc2-rgb:46,107,230;--nav-a:.28;
     --stripe:linear-gradient(90deg,#2E6BE6 0 55%,#FFC220 55%);
-    --rule:repeating-linear-gradient(90deg,#FFC220 0 6px,#0B1130 6px 12px);--rule-h:4px;
+    --rule:repeating-linear-gradient(90deg,rgba(255,194,32,.5) 0 6px,transparent 6px 12px);--rule-h:2px;
     --title-shadow:0 2px 0 #123a8c;--cur:"◎";
     --text:#EEF3FF;--text2:#C3D0F0;--text-dim:#A2B2DE;--dim2:#94A6D8;
     --green:#5BE08A;--green-rgb:91,224,138;
@@ -59,7 +59,7 @@
     --acc-ink:#170F00;--acc-shadow:#6b4600;
     --acc2:#D63A1E;--acc2-rgb:214,58,30;--nav-a:.22;
     --stripe:repeating-linear-gradient(45deg,#E8A020 0 8px,#0D0E08 8px 16px);
-    --rule:repeating-linear-gradient(90deg,#D63A1E 0 10px,rgba(214,58,30,0) 10px 18px);--rule-h:6px;
+    --rule:repeating-linear-gradient(90deg,rgba(214,58,30,.6) 0 10px,transparent 10px 18px);--rule-h:2px;
     --title-shadow:0 2px 0 #6b2410;--cur:"⟦";
     --text:#F1F2E6;--text2:#CFD2BC;--text-dim:#ADAF95;--dim2:#9C9E84;
     --green:#9FD46A;--green-rgb:159,212,106;
@@ -252,7 +252,9 @@
     color:var(--text);font-family:var(--px);font-weight:400;
     font-size:9px;letter-spacing:1.5px;text-transform:uppercase;line-height:1.5;
   }
-  .yearhead .line{flex:1;min-width:12px;height:var(--rule-h);background:var(--rule)}
+  .yearhead .line{flex:1;min-width:12px;height:var(--rule-h);background:var(--rule);
+    /* every theme's rule fades out to the right, so it never outweighs the title */
+    -webkit-mask-image:linear-gradient(90deg,#000,transparent);mask-image:linear-gradient(90deg,#000,transparent)}
   .yearhead .cnt{font-family:var(--num);font-size:1.1rem;line-height:1;color:var(--text-dim);
     font-variant-numeric:tabular-nums}
   .dice{
