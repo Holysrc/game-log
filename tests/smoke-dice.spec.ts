@@ -8,7 +8,7 @@ import { tinyState } from "./fixtures";
 
 async function openDiceWin(page: any) {
   await page.locator(".tab").nth(2).click(); // backlog tab
-  await page.locator(".dicebar").click();
+  await page.locator("#diceTop:visible, #diceSide:visible").click();
   await expect(page.locator("#diceWin")).toBeVisible();
 }
 

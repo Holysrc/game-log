@@ -9,7 +9,7 @@ test.describe("dice 🎲", () => {
     const { tr } = meta(ti);
     await openApp(page, ti, tinyState());
     await page.locator(".tab").nth(2).click(); // backlog
-    await page.locator(".dicebar").click();
+    await page.locator("#diceTop:visible, #diceSide:visible").click();
     await expect(page.locator("#diceWin")).toBeVisible();
     await page.locator("#diceRoll").click();
     await expect(page.locator("#diceWin")).toBeHidden();
@@ -80,7 +80,7 @@ test.describe("merge duplicates ⇆", () => {
     await expect(resetBtn).toContainText("(1)");
     await resetBtn.click();
     await page.locator("#setClose").click(); // настройки теперь — окно с ✕
-    const again = page.locator(".card.open");
+    const again = page.locator(".card.open, .dcell.inpane");
     await expect(again.locator(`button[data-act="mergeask"]`)).toHaveCount(1);
   });
 });

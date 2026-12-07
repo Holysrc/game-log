@@ -29,7 +29,7 @@ test.describe("@shots key screens", () => {
     await openApp(page, ti, tinyState());
     await openCard(page, "Skyrim Special Edition");
     // keep the whole detail window in the frame; let the open animation finish
-    await page.locator(".card.open .detail").scrollIntoViewIfNeeded();
+    await page.locator(".card.open .detail, .dcell .detail").scrollIntoViewIfNeeded();
     await page.waitForTimeout(300);
     await page.screenshot({ path: shot(ti, "03-card-open") });
   });
@@ -38,7 +38,7 @@ test.describe("@shots key screens", () => {
     await openApp(page, ti, tinyState());
     const card = await openCard(page, "Skyrim Special Edition");
     await card.locator('[data-act="edit"]').click();
-    await page.locator(".card.open .detail.editing").scrollIntoViewIfNeeded();
+    await page.locator(".card.open .detail.editing, .dcell .detail.editing").scrollIntoViewIfNeeded();
     await page.waitForTimeout(300); // winOpen animation must settle before the frame
     await page.screenshot({ path: shot(ti, "03b-card-edit") });
   });
@@ -85,7 +85,7 @@ test.describe("@shots key screens", () => {
   test("dice window", async ({ page }, ti) => {
     await openApp(page, ti, makeState(300));
     await page.locator(".tab").nth(2).click();
-    await page.locator(".dicebar").click();
+    await page.locator("#diceTop:visible, #diceSide:visible").click();
     await expect(page.locator("#diceWin")).toBeVisible();
     await page.screenshot({ path: shot(ti, "09-dice") });
   });
@@ -129,15 +129,15 @@ test.describe("@shots key screens", () => {
     await page.locator("#resClose").click();
   });
 
-  test("Sega Genesis theme", async ({ page }, ti) => {
+  test("Fantasy theme", async ({ page }, ti) => {
     await openApp(page, ti, makeState(300));
     await page.locator("#gearBtn").click();
-    await page.locator("#themeSel").selectOption("genesis");
+    await page.locator('#themeBtns .thbtn[data-theme-id="ff"]').click();
     await page.locator("#setClose").click(); // settings is a fullscreen window; ✕ closes it
-    await page.screenshot({ path: shot(ti, "10-theme-genesis") });
+    await page.screenshot({ path: shot(ti, "10-theme-fantasy") });
     await page.locator("#resultsBtn").click();
     await expect(page.locator("#resultsWin")).toBeVisible();
-    await page.screenshot({ path: shot(ti, "10b-theme-genesis-results") });
+    await page.screenshot({ path: shot(ti, "10b-theme-fantasy-results") });
   });
 
   test("results equal-years state", async ({ page }, ti) => {

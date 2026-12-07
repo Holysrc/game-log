@@ -7,7 +7,8 @@ test("all visible chrome is translated", async ({ page }, ti) => {
   await openApp(page, ti, tinyState());
   await expect(page.locator("h1")).toHaveText(tr.title);
   const tabs = page.locator(".tab");
-  for (let i = 0; i < tr.tabs.length; i++) await expect(tabs.nth(i)).toHaveText(tr.tabs[i]);
+  // each tab = icon + label + counter; the «all» label carries a long and a short form
+  for (let i = 0; i < tr.tabs.length; i++) await expect(tabs.nth(i).locator(".tlabel")).toHaveText(tr.tabs[i]);
   await expect(page.locator("#addBtn")).toHaveAttribute("aria-label", tr.add); // кнопка-иконка «+»
   await expect(page.locator("#search")).toHaveAttribute("placeholder", tr.searchPh);
 
@@ -60,6 +61,8 @@ test("desktop grid rows have equal card heights", async ({ page }, ti) => {
 
 test("desktop cards: detail opens full-width below the row, neighbor keeps height", async ({ page }, ti) => {
   test.skip(meta(ti).form !== "desktop", "desktop layout only");
+  // below 1200px the detail stays inline; wider screens show it in the right pane
+  await page.setViewportSize({ width: 1100, height: 800 });
   await openApp(page, ti, tinyState());
   await page.locator(".tab").nth(6).click(); // catalog
   await page.locator("#viewBtn").click(); // список → карточки
@@ -83,24 +86,32 @@ test("desktop cards: detail opens full-width below the row, neighbor keeps heigh
   expect(openBorder).not.toBe(closedBorder);
 });
 
-test("theme switching applies Sega Genesis palette and persists", async ({ page }, ti) => {
+test("theme switching applies the picked palette and persists", async ({ page }, ti) => {
   await openApp(page, ti, tinyState());
-  // default: FF palette, no data-theme
-  expect(await page.evaluate(() => document.documentElement.getAttribute("data-theme"))).toBeNull();
+  // default: «Mega»
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "mega");
   await page.locator("#gearBtn").click();
-  await page.locator("#themeSel").selectOption("genesis");
-  await expect(page.locator("html")).toHaveAttribute("data-theme", "genesis");
-  const danger = await page.evaluate(() =>
-    getComputedStyle(document.documentElement).getPropertyValue("--danger").trim()
+  await expect(page.locator("#themeBtns .thbtn")).toHaveCount(4);
+  await page.locator('#themeBtns .thbtn[data-theme-id="ff"]').click();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "ff");
+  await expect(page.locator('#themeBtns .thbtn[data-theme-id="ff"]')).toHaveAttribute("aria-pressed", "true");
+  const gold = await page.evaluate(() =>
+    getComputedStyle(document.documentElement).getPropertyValue("--gold").trim()
   );
-  expect(danger).toBe("#e60012"); // Sega red
-  expect(await page.evaluate(() => localStorage.getItem("gamelog-theme"))).toBe("genesis");
+  expect(gold.toLowerCase()).toBe("#f5d08a"); // Fantasy gold
+  expect(await page.evaluate(() => localStorage.getItem("gamelog-theme"))).toBe("ff");
   // survives reload, switches back cleanly
   await page.reload();
-  await expect(page.locator("html")).toHaveAttribute("data-theme", "genesis");
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "ff");
   await page.locator("#gearBtn").click();
-  await page.locator("#themeSel").selectOption("");
-  expect(await page.evaluate(() => document.documentElement.getAttribute("data-theme"))).toBeNull();
+  await page.locator('#themeBtns .thbtn[data-theme-id="mega"]').click();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "mega");
+});
+
+test("the pre-redesign «genesis» theme id maps to Mega", async ({ page }, ti) => {
+  await page.addInitScript(() => localStorage.setItem("gamelog-theme", "genesis"));
+  await openApp(page, ti, tinyState());
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "mega");
 });
 
 test("full 1500-game fixture renders with correct stats", async ({ page }, ti) => {

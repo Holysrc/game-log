@@ -7,7 +7,7 @@ export { expect };
 export const L = {
   ru: {
     title: "Журнал игр",
-    tabs: ["", "Играю", "Беклог", "Пройдено", "Брошено", "Отложено", "Библиотека", "Избранное"],
+    tabs: ["Все игрыВсе", "Играю", "Беклог", "Пройдено", "Отложено", "Брошено", "Библиотека", "Избранное"],
     add: "Добавить",
     doneLbl: "Пройдено",
     playingLbl: "Играю",
@@ -41,7 +41,7 @@ export const L = {
   },
   en: {
     title: "Game Log",
-    tabs: ["", "Playing", "Backlog", "Beaten", "Dropped", "On hold", "Library", "Favorites"],
+    tabs: ["All gamesAll", "Playing", "Backlog", "Beaten", "On hold", "Dropped", "Library", "Favorites"],
     add: "Add",
     doneLbl: "Beaten",
     playingLbl: "Playing",
@@ -165,7 +165,8 @@ export async function openCard(page: Page, name: string, ctx = "s") {
   const card = page.locator(`.card[data-ctx="${ctx}"]`, { hasText: name }).first();
   await card.locator(".name").click();
   await expect(page.locator(".card.open")).toHaveCount(1);
-  return page.locator(".card.open");
+  // on a wide desktop the detail of the open card lives in the right pane
+  return page.locator(".card.open, .dcell.inpane");
 }
 
 // redesign: fields are editable only inside the explicit edit mode.

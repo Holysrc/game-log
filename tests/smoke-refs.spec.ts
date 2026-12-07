@@ -18,7 +18,7 @@ function trackDialogs(page: any, respond: (msg: string) => boolean) {
 
 // значение поля в режиме просмотра раскрытой карточки
 function fval(page: any, text: RegExp) {
-  return page.locator(".card.open .fval", { hasText: text });
+  return page.locator(".card.open .fval, .dcell .fval", { hasText: text });
 }
 
 async function storedField(page: any, name: string, field: string) {

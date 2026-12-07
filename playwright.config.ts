@@ -17,6 +17,9 @@ export default defineConfig({
     trace: "retain-on-failure",
     // SW would bypass page.route mocks; the offline spec re-enables it
     serviceWorkers: "block",
+    // PW_CHANNEL=msedge runs the suite in the installed Edge when Playwright's
+    // own Chromium is not downloaded on this machine
+    channel: process.env.PW_CHANNEL || undefined,
     // дискретная FF-анимация раскрытия (steps) читается Playwright как
     // «стабильный» элемент между шагами — клики промахиваются; в тестах
     // анимации выключены через prefers-reduced-motion (CSS его уважает)

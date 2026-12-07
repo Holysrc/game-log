@@ -65,6 +65,13 @@ function refreshSortCtl(): void {
   if (c) c.classList.toggle("on", sortMode !== "default");
 }
 
+// layout modes mirror the CSS breakpoints of styles.css
+function mq(q: string): boolean {
+  return typeof matchMedia !== "undefined" && matchMedia(q).matches;
+}
+function wideMode(): boolean { return mq("(min-width:860px)"); }   // sidebar
+function paneMode(): boolean { return mq("(min-width:1200px)"); }  // detail pane on the right
+
 function counts() {
   var c: any = { playing: 0, backlog: 0, done: 0, dropped: 0, onhold: 0 };
   state.games.forEach(function (g) { c[g.status]++; });
@@ -191,55 +198,58 @@ function fieldHTML(label: string, valueHTML: string, cls?: string): string {
     + '<div class="fval' + (cls === "num" ? " num" : "") + '">' + valueHTML + '</div></div>';
 }
 
-/* ---- expanded sub-window: view mode ---- */
+/* ---- expanded detail: view mode ----
+   One flat markup for both placements: the inline sheet under a row/tile
+   hides cover+title (the row shows them), the desktop pane lays them out
+   as a header (see .pane .detail in styles.css). */
 function detailViewHTML(g: Game, ctx: number | null, key: string): string {
+  var metaParts: string[] = [];
+  if (g.platform) metaParts.push(esc(g.platform));
+  if (g.genres) metaParts.push(esc(g.genres.split(",")[0].trim()));
+  if (g.rel) metaParts.push(String(g.rel));
+  var glyph = (g.name.trim()[0] || "?").toUpperCase();
   var d = '<div class="detail' + (animKey === key ? " anim" : "") + '">';
-  d += '<div class="dhead"><h4 class="dname">' + esc(g.name) + '</h4>'
-    // быстрое добавление заметки: 📝 виден, пока заметки нет
-    + (!g.note ? '<button class="iconbtn" data-act="noteadd" aria-label="' + t("lbl_note") + '">📝</button>' : '')
-    + '<button class="iconbtn favtop' + (g.fav ? " on" : "") + '" data-act="fav" aria-label="'
-    + (g.fav ? t("fav_off") : t("fav_on")) + '">' + FLAG_SVG + '</button>'
-    + '<button class="iconbtn" data-act="close" aria-label="' + t("res_close") + '">✕</button></div>';
+  d += '<div class="cover dcover" style="background:' + coverColor(g.name) + '">' + esc(glyph) + '</div>'
+    + '<div class="dtitle"><h4 class="dname">' + esc(g.name) + '</h4>'
+    + (metaParts.length ? '<div class="dmeta">' + metaParts.join(" · ") + '</div>' : "") + '</div>'
+    + '<button class="iconbtn dclose" data-act="close" aria-label="' + t("res_close") + '">✕</button>';
+  // rating: interactive stars stay a one-tap quick action (core test)
+  if (g.status === "done" || g.status === "dropped" || g.years.length) {
+    d += '<div class="rate" role="group" aria-label="' + t("lbl_rating") + '">';
+    for (var r = 1; r <= 5; r++) {
+      d += '<button class="star' + (g.rating && r <= g.rating ? " on" : "")
+        + '" data-act="rate" data-v="' + r + '">★</button>';
+    }
+    d += (g.rating ? '<span class="ratenum">' + g.rating + '.0</span>' : "") + '</div>';
+  }
+  d += '<div class="dbadges">' + badgeHTML(g, ctx) + csChip(g) + '</div>';
 
   d += '<div class="fields">';
-  d += '<div class="field"><span class="flabel">' + t("lbl_status") + '</span>'
-    + '<div class="fval">' + badgeHTML(g, ctx) + '</div></div>';
   if (g.years.length) {
     d += fieldHTML(t("lbl_history"), "✓ " + historyText(g));
+  }
+  if (g.time) {
+    d += '<div class="field"><span class="flabel">' + t("lbl_time") + '</span>'
+      + '<div class="fval num">' + fmtTime(g.time) + '</div></div>';
   }
   d += fieldHTML(t("platform"), g.platform ? esc(g.platform) : "—");
   d += fieldHTML(t("launcher"), g.source ? esc(g.source) : "—");
   d += fieldHTML(t("genres_ph"), g.genres ? esc(g.genres) : "—");
   d += '<div class="field"><span class="flabel">' + t("rel_ph") + '</span>'
     + '<div class="fval num">' + (g.rel || "—") + '</div></div>';
-  if (g.time) {
-    d += '<div class="field"><span class="flabel">' + t("lbl_time") + '</span>'
-      + '<div class="fval num">' + fmtTime(g.time) + '</div></div>';
-  }
   d += fieldHTML(t("series_ph"), g.series ? esc(g.series) : "—");
-  // rating: interactive stars stay a one-tap quick action (core test);
-  // community score lives under its own label — it is not the user's rating
-  if (g.status === "done" || g.status === "dropped" || g.years.length) {
-    var rateH = '<div class="rate" role="group">';
-    for (var r = 1; r <= 5; r++) {
-      rateH += '<button class="star' + (g.rating && r <= g.rating ? " on" : "")
-        + '" data-act="rate" data-v="' + r + '">★</button>';
-    }
-    rateH += '</div>';
-    d += '<div class="field"><span class="flabel">' + t("lbl_rating") + '</span>'
-      + '<div class="fval">' + rateH + '</div></div>';
-  }
-  if (g.cs) {
-    d += '<div class="field"><span class="flabel">' + t("lbl_cs") + '</span>'
-      + '<div class="fval">' + csChip(g) + '</div></div>';
-  }
-  if (g.note) {
-    d += fieldHTML(t("lbl_note"), '<span class="prewrap">' + esc(g.note) + '</span>', "fwide");
-  }
   d += '</div>'; // .fields
+  if (g.note) {
+    d += fieldHTML(t("lbl_note"), '<span class="prewrap">' + esc(g.note) + '</span>', "notebox");
+  }
 
-  var quick = addYearSelHTML(g, ctx);
-  if (quick) d += '<div class="qrow">' + quick + '</div>';
+  // primary command «+ Прошёл в…», then the favourite flag and the quick note
+  d += '<div class="qrow">' + addYearSelHTML(g, ctx)
+    + '<button class="sqbtn favtop' + (g.fav ? " on" : "") + '" data-act="fav" aria-label="'
+    + (g.fav ? t("fav_off") : t("fav_on")) + '">' + FLAG_SVG + '</button>'
+    // быстрое добавление заметки: 📝 виден, пока заметки нет
+    + (!g.note ? '<button class="sqbtn" data-act="noteadd" aria-label="' + t("lbl_note") + '">📝</button>' : '')
+    + '</div>';
   var mg = mergeHTML(g);
   if (mg) d += '<div class="qrow">' + mg + '</div>';
   // поле новой заметки открывается по 📝 внизу карточки, без режима «Изменить»
@@ -261,7 +271,7 @@ function detailViewHTML(g: Game, ctx: number | null, key: string): string {
 function editFormHTML(g: Game, ctx: number | null): string {
   var cy = new Date().getFullYear();
   var d = '<div class="detail editing">';
-  d += '<div class="dhead"><h4 class="dname">' + esc(g.name) + '</h4></div>';
+  d += '<h4 class="dname">' + esc(g.name) + '</h4>';
   d += '<div class="fields">';
   d += '<div class="field fwide"><span class="flabel">' + t("name_ph") + '</span>'
     + '<input class="input" data-ed="name" value="' + esc(g.name) + '"></div>';
@@ -346,8 +356,7 @@ function cardHTML(g: Game, ctx: number | null, kind: string): string {
     if (g.genres) metaParts.push(esc(g.genres));
     if (g.rel) metaParts.push(String(g.rel));
     var glyph = (g.name.trim()[0] || "?").toUpperCase();
-    return '<div class="card tile win ' + g.status + (open ? " open" : "") + '" data-id="' + g.id + '" data-ctx="' + ctxs + '">'
-      + '<span class="cursor">▼</span>'
+    return '<div class="card tile ' + g.status + (open ? " open" : "") + '" data-id="' + g.id + '" data-ctx="' + ctxs + '">'
       + '<div class="cmain" role="button" tabindex="0" aria-expanded="' + open + '">'
       + '<div class="cover" style="background:' + coverColor(g.name) + '">' + esc(glyph) + '</div>'
       + '<div class="cbody">'
@@ -369,31 +378,90 @@ function cardHTML(g: Game, ctx: number | null, kind: string): string {
   if (g.platform) rowMetaParts.push(esc(g.platform));
   if (g.genres) rowMetaParts.push(esc(g.genres.split(",")[0].trim()));
   if (g.rel) rowMetaParts.push(String(g.rel));
-  // в годовой группе перепрохождения видны прямо в строке
-  var xmult = ctx !== null && cnt(g, +ctx) > 1 ? '<span class="xmult">×' + cnt(g, +ctx) + '</span>' : "";
+  var rglyph = (g.name.trim()[0] || "?").toUpperCase();
+  // в годовой группе перепрохождения видны прямо в строке; пустые ячейки
+  // (.xgap/.sgap/.cgap) держат колонки ровными на десктопе
+  var xmult = ctx !== null && cnt(g, +ctx) > 1
+    ? '<span class="xmult">×' + cnt(g, +ctx) + '</span>' : '<span class="xgap"></span>';
+  var showDetail = open && !paneMode(); // на широком экране раскрытие живёт в правой панели
   return '<div class="card rowv ' + g.status + (open ? " open" : "") + '" data-id="' + g.id + '" data-ctx="' + ctxs + '">'
     + '<div class="cmain" role="button" tabindex="0" aria-expanded="' + open + '">'
-    + '<span class="cursor">▶</span>'
-    + '<span class="name">' + esc(g.name) + '</span>'
+    + '<span class="cursor"></span>'
+    + '<span class="rcover" style="background:' + coverColor(g.name) + '">' + esc(rglyph) + '</span>'
+    + '<span class="rtext"><span class="name">' + esc(g.name) + '</span>'
+    + (rowMetaParts.length ? '<span class="rowmeta">' + rowMetaParts.join(" · ") + '</span>' : "")
+    + '</span>'
     + (g.fav ? '<span class="favmark" title="' + t("tab_fav") + '">' + FLAG_SVG + '</span>' : "")
     + (g.series ? '<button class="micser" data-act="serfilter" title="❖ ' + esc(g.series) + '">❖</button>' : "")
     + (g.note ? '<span class="micnote">📝</span>' : "")
     + xmult
-    + csChip(g)
-    + (g.rating ? '<span class="rowstars">' + "★".repeat(g.rating) + '</span>' : "")
-    + (rowMetaParts.length ? '<span class="rowmeta">' + rowMetaParts.join(" · ") + '</span>' : "")
-    + '<span class="chev">' + (open ? "▲" : "▾") + '</span>'
+    + (g.rating ? '<span class="rowstars">' + "★".repeat(g.rating) + '</span>' : '<span class="sgap"></span>')
+    + (csChip(g) || '<span class="cgap"></span>')
+    + '<span class="chev">' + (paneMode() ? "›" : (open ? "▲" : "▾")) + '</span>'
     + '</div>'
-    + (open ? detailHTML(g, ctx, key) : "")
+    + (showDetail ? detailHTML(g, ctx, key) : "")
     + '</div>';
 }
 
-export function render(): void {
-  var t0 = performance.now();
+// right-hand detail pane (wide desktop): shows the open card
+var paneSwapKey: string | null = null; // key the pane reached by swapping from another game
+function syncPane(): void {
+  var p = document.getElementById("pane");
+  if (!p) return;
+  if (!paneMode()) { paneSwapKey = null; if (p.firstChild) p.innerHTML = ""; return; }
+  var g: Game | undefined, parts: string[] = [];
+  if (openId) {
+    parts = openId.split("@");
+    g = state.games.find(function (x) { return x.id === +parts[0]; });
+  }
+  if (!g) {
+    paneSwapKey = null;
+    p.innerHTML = '<div class="paneempty">' + t("pane_empty") + '</div>';
+    return;
+  }
+  var ctx = parts[1] === "s" ? null : +parts[1];
+  // анимация — только когда панель была пустой; смена игры меняет содержимое на месте
+  var cur = p.querySelector(".dcell") as HTMLElement | null;
+  if (cur && cur.dataset.id + "@" + cur.dataset.ctx !== openId) paneSwapKey = openId;
+  var ak = animKey;
+  if (paneSwapKey === openId) animKey = null;
+  p.innerHTML = '<div class="dcell inpane" data-id="' + g.id + '" data-ctx="' + parts[1] + '">'
+    + detailHTML(g, ctx, openId!) + '</div>';
+  animKey = ak;
+}
+
+// header stats + the counter of every tab
+function updateCounts(): void {
   var c = counts();
   document.getElementById("stPlaying")!.textContent = c.playing;
   document.getElementById("stBacklog")!.textContent = c.backlog;
   document.getElementById("stDone")!.textContent = c.done;
+  var total = state.games.length;
+  var fav = state.games.filter(function (g) { return !!g.fav; }).length;
+  document.querySelectorAll("#tabs .tab[data-f]").forEach(function (tb: any) {
+    var f = tb.dataset.f, n = f === "all" || f === "catalog" ? total : (f === "fav" ? fav : c[f]);
+    var el = tb.querySelector(".tcnt");
+    if (el) el.textContent = String(n);
+  });
+}
+
+// the tab strip lives in the sidebar on desktop and in the sticky block on phones
+function placeChrome(): void {
+  var tabs = document.getElementById("tabs")!;
+  var slot = document.getElementById(wideMode() ? "navSlot" : "stick")!;
+  if (tabs.parentElement !== slot) slot.appendChild(tabs);
+  measureStick();
+}
+
+// section heads stick right under the search block, whatever its height
+function measureStick(): void {
+  var st = document.getElementById("stick");
+  if (st) document.documentElement.style.setProperty("--stickyh", st.offsetHeight + "px");
+}
+
+export function render(): void {
+  var t0 = performance.now();
+  updateCounts();
 
   var q = norm(query);
   var noData = query.trim().toLowerCase() === "#nodata";
@@ -445,13 +513,13 @@ export function render(): void {
         var inner = "";
         items.forEach(function (g, i) {
           inner += cardHTML(g, ctx, "tile");
-          if (i === dIdx && openIdx >= 0) {
+          if (i === dIdx && openIdx >= 0 && !paneMode()) {
             inner += dcellHTML(items[openIdx], ctx, openId!);
           }
         });
         body = '<div class="cards">' + inner + '</div>';
       } else {
-        body = '<div class="win panel">'
+        body = '<div class="panel">'
           + items.map(function (g) { return cardHTML(g, ctx, kind); }).join("") + '</div>';
       }
     }
@@ -490,9 +558,6 @@ export function render(): void {
       html += section("dropped", stLabel("dropped"), shown.filter(function (g) { return g.status === "dropped"; }), null, restKind);
     }
   } else {
-    if (filter === "backlog" && shown.length) {
-      html += '<button class="dicebar" data-dice>' + t("dice_bar") + '</button>';
-    }
     var kind = filter === "playing" ? "tile" : restKind;
     html += section(filter, filter === "catalog" ? t("tab_catalog") : (filter === "fav" ? t("tab_fav") : stLabel(filter)), shown, null, kind);
   }
@@ -500,6 +565,7 @@ export function render(): void {
   listEl.innerHTML = html;
   // epoch: full-rebuild counter, lets tests assert partial updates stay partial
   listEl.dataset.epoch = String((+(listEl.dataset.epoch || "0")) + 1);
+  syncPane();
 
   updateNodataChip();
   (window as any).__lastRenderMs = performance.now() - t0; // perf budget probe (§7)
@@ -556,6 +622,14 @@ function patchCardByKey(k: string | null): void {
   var el = document.querySelector('.card[data-id="' + parts[0] + '"][data-ctx="' + parts[1] + '"]');
   if (!el) { render(); return; }
   var ctx = parts[1] === "s" ? null : +parts[1];
+  if (el.classList.contains("tile") && paneMode()) {
+    // широкий экран: тайл только подсвечивается, окно — в правой панели
+    el.classList.toggle("open", k === openId);
+    var pcm0 = el.querySelector(".cmain");
+    if (pcm0) pcm0.setAttribute("aria-expanded", String(k === openId));
+    syncPane();
+    return;
+  }
   if (el.classList.contains("tile")) {
     // хирургический патч тайла: классы + вставка/удаление .dcell БЕЗ полного
     // рендера — innerHTML-перерендер сбрасывал content-visibility-высоты
@@ -564,18 +638,20 @@ function patchCardByKey(k: string | null): void {
     el.classList.toggle("open", open);
     var cm = el.querySelector(".cmain");
     if (cm) cm.setAttribute("aria-expanded", String(open));
-    var d = document.querySelector('.dcell[data-id="' + parts[0] + '"][data-ctx="' + parts[1] + '"]');
+    var d = document.querySelector('.dcell:not(.inpane)[data-id="' + parts[0] + '"][data-ctx="' + parts[1] + '"]');
     if (open) {
       if (d) d.innerHTML = detailHTML(g, ctx, k);
       else insertDcellAfterRow(el, dcellHTML(g, ctx, k));
     } else if (d) {
       d.remove();
     }
+    syncPane();
     return;
   }
   var tmp = document.createElement("div");
   tmp.innerHTML = cardHTML(g, ctx, "rowv");
   el.replaceWith(tmp.firstChild!);
+  syncPane();
 }
 
 // точечное обновление всех экземпляров карточки игры (секция статуса +
@@ -593,11 +669,13 @@ function patchGame(g: Game): void {
     el.replaceWith(tmp.firstChild!);
   });
   // открытое окно тайла живёт отдельной ячейкой сетки — обновить содержимое
-  var d = document.querySelector('.dcell[data-id="' + g.id + '"]') as HTMLElement | null;
+  var d = document.querySelector('.dcell:not(.inpane)[data-id="' + g.id + '"]') as HTMLElement | null;
   if (d) {
     var dctx = d.dataset.ctx === "s" ? null : +d.dataset.ctx!;
     d.innerHTML = detailHTML(g, dctx, g.id + "@" + d.dataset.ctx);
   }
+  updateCounts(); // избранное и статусы считаются во вкладках
+  syncPane();
 }
 
 function noDataQuery(): boolean {
@@ -617,8 +695,9 @@ function syncClearBtn(): void {
 }
 
 function scrollToResults(): void {
-  var bar = document.querySelector(".bar.mainbar") as HTMLElement | null;
+  var bar = document.getElementById("stick");
   if (!bar) return;
+  // место блока в потоке: у прилипшего элемента offsetTop — его исходная позиция
   var top = bar.offsetTop;
   if (window.scrollY > top) window.scrollTo(0, top); // поиск остаётся прилипшим, шапка не выезжает
 }
@@ -874,6 +953,18 @@ export function wireUI(): void {
     render();
   });
 
+  // tab strip placement + sticky height follow the layout breakpoints
+  placeChrome();
+  try {
+    matchMedia("(min-width:860px)").addEventListener("change", function () { placeChrome(); render(); });
+    matchMedia("(min-width:1200px)").addEventListener("change", function () { render(); });
+    new ResizeObserver(measureStick).observe(document.getElementById("stick")!);
+  } catch (e) {}
+  // global dice buttons: sidebar (desktop) and next to the search (phone)
+  ["diceSide", "diceTop"].forEach(function (id) {
+    document.getElementById(id)!.addEventListener("click", function () { diceTapHandler(); });
+  });
+
   document.getElementById("search")!.addEventListener("input", function (e: any) {
     syncClearBtn();
     clearTimeout(searchTimer);
@@ -912,7 +1003,8 @@ export function wireUI(): void {
     render();
   });
 
-  var list = document.getElementById("list")!;
+  // the same handlers serve the list and the desktop detail pane
+  [document.getElementById("list")!, document.getElementById("pane")!].forEach(function (list) {
   list.addEventListener("focusin", function (e: any) {
     var a = e.target.dataset && e.target.dataset.ed;
     if (a === "plat" || a === "src" || a === "series" || a === "genres") fillSug(e.target);
@@ -988,6 +1080,7 @@ export function wireUI(): void {
     if (!act) {
       if (e.target.closest("input,select,textarea")) return; // поля ввода не сворачивают карточку
       if (editKey === key) return; // тап по фону формы не выбрасывает из редактирования
+      if (card.classList.contains("inpane")) return; // панель справа закрывается только крестиком
       var prevEdit = stopEdit(); // редактирование другой карточки — сбросить
       var prev = openId;
       openId = (openId === key ? null : key);
@@ -1009,7 +1102,7 @@ export function wireUI(): void {
         var pq = prev.split("@");
         prevEl = document.querySelector('.card[data-id="' + pq[0] + '"][data-ctx="' + pq[1] + '"]');
       }
-      if (openId && prevEl && prevEl.classList.contains("tile")
+      if (!paneMode() && openId && prevEl && prevEl.classList.contains("tile")
         && clickedEl && clickedEl.classList.contains("tile")) {
         // переключение между раскрытыми тайлами: окно переиспользуется —
         // контент меняется на месте БЕЗ анимации раскрытия, золотая
@@ -1020,7 +1113,7 @@ export function wireUI(): void {
         clickedEl.classList.add("open");
         var ccm = clickedEl.querySelector(".cmain");
         if (ccm) ccm.setAttribute("aria-expanded", "true");
-        var dOld = document.querySelector(".dcell") as HTMLElement | null;
+        var dOld = document.querySelector(".dcell:not(.inpane)") as HTMLElement | null;
         if (dOld) {
           dOld.dataset.id = String(id);
           dOld.dataset.ctx = ctxRaw;
@@ -1049,12 +1142,14 @@ export function wireUI(): void {
       // открытие у нижнего края: довернуть страницу, чтобы окно раскрытия
       // было видно, но верх карточки не ушёл под sticky-бар
       if (after && openId === key) {
-        var dEl: Element | null = after.classList.contains("tile")
+        var dEl: Element | null = after.classList.contains("tile") && !paneMode()
           ? document.querySelector('.dcell[data-id="' + id + '"][data-ctx="' + ctxRaw + '"]')
           : after;
         if (dEl) {
           var over = dEl.getBoundingClientRect().bottom - window.innerHeight + 12;
-          var room = after.getBoundingClientRect().top - 84; // sticky-бар + заголовок ряда
+          var stickEl = document.getElementById("stick");
+          // sticky-блок + заголовок ряда
+          var room = after.getBoundingClientRect().top - ((stickEl ? stickEl.offsetHeight : 68) + 16);
           var needScroll = Math.min(over, room);
           if (needScroll > 0) {
             var smooth = !(typeof matchMedia !== "undefined"
@@ -1271,6 +1366,7 @@ export function wireUI(): void {
     renderKeepScroll(anchor);
     toast("«" + g.name + "» " + t("added_to") + yLabel(v) + (pcv > 1 ? " ×" + pcv : ""));
   });
+  }); // list + pane
 
   // Esc: сначала выходим из формы, затем закрываем раскрытие;
   // оверлеи (итоги/кубик/настройки) обрабатывают Esc сами
@@ -1343,10 +1439,21 @@ export function applyLang(): void {
   document.querySelectorAll(".tab").forEach(function (tb: any) {
     var f = tb.dataset.f;
     if (!f) return; // nodata-чип живёт по своим правилам в render()
-    if (f === "all") { tb.setAttribute("aria-label", t("tab_all_aria")); return; } // внутри — SVG-домик
-    if (f === "fav") { tb.innerHTML = FLAG_SVG + " " + t("tab_fav"); return; }
-    tb.textContent = f === "catalog" ? t("tab_catalog") : stLabel(f);
+    var lbl = tb.querySelector(".tlabel");
+    if (f === "all") {
+      // «Все игры» в боковой панели, короткое «Все» в чипе на телефоне
+      tb.setAttribute("aria-label", t("tab_all_aria"));
+      lbl.innerHTML = '<span class="lg">' + t("tab_all") + '</span><span class="sm">' + t("tab_all_short") + '</span>';
+      return;
+    }
+    if (f === "fav") tb.querySelector(".ticon").innerHTML = FLAG_SVG;
+    lbl.textContent = f === "catalog" ? t("tab_catalog") : (f === "fav" ? t("tab_fav") : stLabel(f));
   });
+  document.getElementById("resultsLbl")!.textContent = t("res_title");
+  document.getElementById("diceSide")!.textContent = "🎲 " + t("dice_side");
+  var dtop = document.getElementById("diceTop")!;
+  dtop.setAttribute("aria-label", t("dice_aria"));
+  dtop.setAttribute("title", t("dice_side"));
   (document.getElementById("search") as HTMLInputElement).placeholder = t("search_ph");
   var ab = document.getElementById("addBtn")!;
   ab.setAttribute("aria-label", t("add_btn")); // внутри — пиксельный «плюс», текст только в подсказке
