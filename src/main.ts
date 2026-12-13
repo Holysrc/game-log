@@ -11,6 +11,8 @@ import { wireResults, applyResultsLang } from "./results";
 import { wireDice, openDice, applyDiceLang } from "./dice";
 import { applyTheme, wireTheme, applyThemeLang } from "./theme";
 import { initAutoBackup, wireBackup, refreshBackupUI } from "./backup";
+import { loadCovers, onCoversChanged } from "./covers";
+import { render } from "./ui";
 
 applyTheme(); // before first paint of any window
 initData();
@@ -38,6 +40,8 @@ langHooks.push(refreshBackupUI);
 var t0 = performance.now();
 applyLang();
 (window as any).__firstRenderMs = performance.now() - t0; // perf budget probe (§7)
+onCoversChanged(render);
+loadCovers(); // stored thumbnails → one repaint when ready
 if (syncOn()) pullRemote();
 
 // offline app-shell (§3: works offline after first load)

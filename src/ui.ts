@@ -1,6 +1,7 @@
 // Rendering + all list/chrome interaction.
 // Redesign: compact rows / card tiles, expandable FF sub-window with a
 // view mode (quick actions only) and an explicit edit mode («Изменить»).
+import { coverUrl } from "./covers";
 import type { Game } from "./types";
 import {
   state, save, cnt, addYear, yLabel,
@@ -82,6 +83,12 @@ function coverColor(name: string): string {
   var h = 0;
   for (var i = 0; i < name.length; i++) h = (h * 31 + name.charCodeAt(i)) % 360;
   return "linear-gradient(165deg,hsl(" + h + " 40% 36%),hsl(" + ((h + 40) % 360) + " 55% 12%))";
+}
+
+// real cover (thumbnail from Playnite, see covers.ts) over the letter gradient
+function coverInner(g: Game, glyph: string): string {
+  var u = coverUrl(g.name);
+  return u ? '<img class="cimg" src="' + u + '" alt="" loading="lazy" decoding="async">' : esc(glyph);
 }
 
 // VT323 digits + a small system-font unit («41 ч» — units aren't in the pixel font)
@@ -209,7 +216,7 @@ function detailViewHTML(g: Game, ctx: number | null, key: string): string {
   if (g.rel) metaParts.push(String(g.rel));
   var glyph = (g.name.trim()[0] || "?").toUpperCase();
   var d = '<div class="detail' + (animKey === key ? " anim" : "") + '">';
-  d += '<div class="cover dcover" style="background:' + coverColor(g.name) + '">' + esc(glyph) + '</div>'
+  d += '<div class="cover dcover" style="background:' + coverColor(g.name) + '">' + coverInner(g, glyph) + '</div>'
     + '<div class="dtitle"><h4 class="dname">' + esc(g.name) + '</h4>'
     + (metaParts.length ? '<div class="dmeta">' + metaParts.join(" · ") + '</div>' : "") + '</div>'
     + '<button class="iconbtn dclose" data-act="close" aria-label="' + t("res_close") + '">✕</button>';
@@ -358,7 +365,7 @@ function cardHTML(g: Game, ctx: number | null, kind: string): string {
     var glyph = (g.name.trim()[0] || "?").toUpperCase();
     return '<div class="card tile ' + g.status + (open ? " open" : "") + '" data-id="' + g.id + '" data-ctx="' + ctxs + '">'
       + '<div class="cmain" role="button" tabindex="0" aria-expanded="' + open + '">'
-      + '<div class="cover" style="background:' + coverColor(g.name) + '">' + esc(glyph) + '</div>'
+      + '<div class="cover" style="background:' + coverColor(g.name) + '">' + coverInner(g, glyph) + '</div>'
       + '<div class="cbody">'
       + '<div class="namerow"><h3 class="name">' + esc(g.name) + '</h3>'
       + (g.fav ? '<span class="favmark" title="' + t("tab_fav") + '">' + FLAG_SVG + '</span>' : "")
@@ -387,7 +394,7 @@ function cardHTML(g: Game, ctx: number | null, kind: string): string {
   return '<div class="card rowv ' + g.status + (open ? " open" : "") + '" data-id="' + g.id + '" data-ctx="' + ctxs + '">'
     + '<div class="cmain" role="button" tabindex="0" aria-expanded="' + open + '">'
     + '<span class="cursor"></span>'
-    + '<span class="rcover" style="background:' + coverColor(g.name) + '">' + esc(rglyph) + '</span>'
+    + '<span class="rcover" style="background:' + coverColor(g.name) + '">' + coverInner(g, rglyph) + '</span>'
     + '<span class="rtext"><span class="name">' + esc(g.name) + '</span>'
     + (rowMetaParts.length ? '<span class="rowmeta">' + rowMetaParts.join(" · ") + '</span>' : "")
     + '</span>'

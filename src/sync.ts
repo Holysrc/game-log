@@ -6,6 +6,7 @@ import { t } from "./i18n";
 import { toast } from "./util";
 import { render, setOpenId, refreshNoMergeBtn } from "./ui";
 import { refreshBackupUI } from "./backup";
+import { coversCheck } from "./covers";
 
 /* ---- файл данных (game-log.json в облачной папке) ---- */
 export var fileHandle: any = null;
@@ -98,6 +99,8 @@ function remoteGet(): Promise<any> {
   }
   return gh("GET", "/gists/" + syncCfg.gist).then(function (g) {
     var f = g.files && g.files["game-log.json"];
+    var ci = g.files && g.files["covers-index.json"];
+    if (ci) coversCheck(ci.content, gh); // pointer to the covers pack; never blocks the sync
     if (!f || !f.content) return null;
     return JSON.parse(f.content);
   });
